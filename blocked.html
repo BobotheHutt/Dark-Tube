@@ -15,13 +15,24 @@
     button { border: 0; border-radius: 6px; padding: 6px 12px; background: #2c2c30; color: #ffffff; font: inherit; cursor: pointer; }
     button:hover { background: #3a3a40; }
     #top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
+    #find { display: flex; gap: 8px; }
+    select { padding: 0 8px; border: 1px solid #3a3a40; border-radius: 8px; background: #2c2c30; color: #ffffff; font: inherit; }
+    .row span { flex: none; color: #a0a0a6; font-size: 12px; }
     #empty { padding: 24px 16px; text-align: center; color: #a0a0a6; }
   </style>
 </head>
 <body>
   <header>
     <div id="top"><h1 id="title">Not recommended</h1><button id="import">Import from YouTube</button></div>
-    <input id="search" type="search" placeholder="Search channels" aria-label="Search channels" autofocus>
+    <div id="find">
+      <input id="search" type="search" placeholder="Search channels" aria-label="Search channels" autofocus>
+      <select id="sort" aria-label="Sort">
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+        <option value="az">Name A–Z</option>
+        <option value="za">Name Z–A</option>
+      </select>
+    </div>
   </header>
   <div id="list"></div>
   <div id="empty" hidden></div>

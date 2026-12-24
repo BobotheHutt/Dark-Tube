@@ -1,17 +1,23 @@
-// Searchable window listing the channels you chose not to be recommended.
+// Searchable record of the channels you told YouTube not to recommend.
 const search = document.getElementById("search");
+const sort = document.getElementById("sort");
 let channels = [];
+
+const byName = (a, b) => a.name.localeCompare(b.name);
+// Channels without a date always go last.
+const byDate = (direction) => (a, b) => (!a.at - !b.at) || direction * ((a.at || 0) - (b.at || 0)) || byName(a, b);
+const SORTS = { newest: byDate(-1), oldest: byDate(1), az: byName, za: (a, b) => byName(b, a) };
 
 function load() {
   chrome.storage.local.get(["blockedChannels"], (r) => {
-    channels = (r.blockedChannels || []).sort((a, b) => a.name.localeCompare(b.name));
+    channels = r.blockedChannels || [];
     render();
   });
 }
 
 function render() {
   const text = search.value.trim().toLowerCase();
-  const matches = channels.filter((c) => c.name.toLowerCase().includes(text) || c.key.includes(text));
+  const matches = channels.filter((c) => c.name.toLowerCase().includes(text) || c.key.includes(text)).sort(SORTS[sort.value]);
   document.getElementById("title").textContent = `Not recommended (${channels.length})`;
   const empty = document.getElementById("empty");
   empty.hidden = matches.length > 0;
@@ -23,13 +29,9 @@ function render() {
     link.href = "https://www.youtube.com" + (channel.key.startsWith("/channel/") && channel.id ? "/channel/" + channel.id : channel.key);
     link.target = "_blank";
     link.textContent = channel.name;
-    const allow = document.createElement("button");
-    allow.textContent = "Allow";
-    allow.setAttribute("aria-label", `Allow ${channel.name}`);
-    allow.onclick = () => chrome.storage.local.get(["blockedChannels"], (r) => {
-      chrome.storage.local.set({ blockedChannels: (r.blockedChannels || []).filter((c) => c.key !== channel.key) });
-    });
-    row.append(link, allow);
+    const date = document.createElement("span");
+    date.textContent = channel.at ? new Date(channel.at).toLocaleString([], { dateStyle: "medium", timeStyle: "short" }) : "No date";
+    row.append(link, date);
     return row;
   }));
 }
@@ -45,5 +47,6 @@ document.getElementById("import").onclick = () => {
   });
 };
 search.addEventListener("input", render);
+sort.addEventListener("change", render);
 chrome.storage.onChanged.addListener((c) => { if (c.blockedChannels) load(); });
 load();

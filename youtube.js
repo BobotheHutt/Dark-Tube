@@ -1,22 +1,19 @@
 // Saves/loads YouTube settings, and adds "Don't recommend channel" where YouTube
 // leaves it out: on the video page and on Shorts tiles.
 const YT_DEFAULTS = { quality: "hd1080", theater: true, convertShorts: true, blockButton: true };
-const CARDS = "ytd-rich-item-renderer, yt-lockup-view-model, ytd-compact-video-renderer, ytm-shorts-lockup-view-model";
 let ytSettings = null;
-let blocked = [];
 let scanTimer = null;
 
 function loadSettings() {
-  chrome.storage.local.get(["youtubeSettings", "blockedChannels"], (r) => {
+  chrome.storage.local.get(["youtubeSettings"], (r) => {
     ytSettings = { ...YT_DEFAULTS, ...r.youtubeSettings };
-    blocked = r.blockedChannels || [];
     document.documentElement.dataset.ytxSettings = JSON.stringify(ytSettings);
     document.dispatchEvent(new Event("ytx-settings"));
     queueScan();
   });
 }
 chrome.storage.onChanged.addListener((c) => {
-  if (c.youtubeSettings || c.blockedChannels) loadSettings();
+  if (c.youtubeSettings) loadSettings();
 });
 
 document.addEventListener("ytx-account", () => {
@@ -26,87 +23,62 @@ document.addEventListener("ytx-account", () => {
   } catch { /* the import falls back to Google's default account */ }
 });
 
-// --- Finding out which channel a video belongs to ---
-const channelKey = (url) => {
-  const path = new URL(url, location.origin).pathname.replace(/\/$/, "");
-  try { return decodeURIComponent(path).toLowerCase(); } catch { return path.toLowerCase(); }
-};
-const channelCache = new Map();
-const waiting = [];
-let running = 0;
-
-function lookUpChannel(id) {
-  if (!channelCache.has(id)) {
-    channelCache.set(id, new Promise((done) => { waiting.push({ id, done }); runLookups(); }));
-  }
-  return channelCache.get(id);
+// --- Asking YouTube not to recommend a channel (youtube-page.js talks to YouTube) ---
+let requests = 0;
+function askYouTube(request) {
+  return new Promise((done) => {
+    const n = ++requests;
+    const listen = (e) => {
+      const reply = JSON.parse(e.detail);
+      if (reply.n !== n) return;
+      document.removeEventListener("ytx-reply", listen);
+      done(reply);
+    };
+    document.addEventListener("ytx-reply", listen);
+    document.dispatchEvent(new CustomEvent("ytx-request", { detail: JSON.stringify({ n, ...request }) }));
+  });
 }
-async function runLookups() {
-  if (running >= 4 || !waiting.length) return;
-  running++;
-  const { id, done } = waiting.shift();
-  let channel = null;
+
+async function channelOf(videoId) {
   try {
-    const video = encodeURIComponent("https://www.youtube.com/watch?v=" + id);
-    const res = await fetch(`/oembed?format=json&url=${video}`);
-    if (res.ok) {
-      const data = await res.json();
-      channel = { key: channelKey(data.author_url), name: data.author_name };
-    }
-  } catch { /* treated as unknown */ }
-  done(channel);
-  running--;
-  runLookups();
+    const video = encodeURIComponent("https://www.youtube.com/watch?v=" + videoId);
+    const data = await (await fetch(`/oembed?format=json&url=${video}`)).json();
+    return { key: decodeURIComponent(new URL(data.author_url).pathname).toLowerCase(), name: data.author_name };
+  } catch {
+    // Lookup fails for videos that don't allow embedding, so read the page instead.
+    const link = document.querySelector("ytd-watch-metadata ytd-channel-name a[href]");
+    if (!link || new URLSearchParams(location.search).get("v") !== videoId) return null;
+    return { key: decodeURIComponent(new URL(link.href).pathname).toLowerCase(), name: link.textContent.trim() };
+  }
 }
 
-function videoIn(card) {
-  const link = card.querySelector('a[href*="/watch?v="], a[href*="/shorts/"]');
-  if (!link) return null;
-  const url = new URL(link.href, location.href);
-  if (url.searchParams.has("list")) return null; // mixes and playlists
-  return url.searchParams.get("v") || (/^\/shorts\/([\w-]{11})/.exec(url.pathname) || [])[1] || null;
-}
-
-// --- Blocking ---
+// The list is only a record for the "Not recommended" window. Nothing is filtered with it.
 let saving = Promise.resolve();
-function saveBlocked(change) {
+function saveList(change) {
   saving = saving.then(async () => {
-    const r = await chrome.storage.local.get(["blockedChannels"]);
-    await chrome.storage.local.set({ blockedChannels: change(r.blockedChannels || []) });
+    const { blockedChannels = [] } = await chrome.storage.local.get(["blockedChannels"]);
+    await chrome.storage.local.set({ blockedChannels: change(blockedChannels) });
   });
 }
 
-// Imported channels come with an ID (/channel/UC...), but YouTube shows videos under a
-// handle (/@name). When the names match, look up the ID's handle once to be sure.
-const handleCache = new Map();
-function lookUpHandle(id) {
-  if (!handleCache.has(id)) {
-    handleCache.set(id, fetch("/channel/" + id).then((r) => r.text()).then((html) => {
-      const m = /"vanityChannelUrl":("[^"]+")/.exec(html);
-      return m && channelKey(JSON.parse(m[1]));
-    }).catch(() => null));
+async function dontRecommend(videoId) {
+  if (!videoId) return toast("Couldn't tell which video this is.");
+  toast("Telling YouTube…");
+  const [channel, reply] = await Promise.all([channelOf(videoId), askYouTube({ videoId })]);
+  const name = channel?.name || "this channel";
+  if (!reply.ok) {
+    return toast(reply.reason === "none" ? `YouTube doesn't offer "Don't recommend" for ${name} here. Nothing was sent.`
+      : reply.reason === "signed-out" ? "Sign in to YouTube first. Nothing was sent."
+      : `YouTube didn't accept that for ${name}. ${reply.reason || ""}`);
   }
-  return handleCache.get(id);
-}
-async function isBlocked(channel) {
-  if (!channel) return false;
-  if (blocked.some((c) => c.key === channel.key)) return true;
-  for (const c of blocked.filter((c) => c.id && c.key.startsWith("/channel/") && c.name === channel.name)) {
-    const handle = await lookUpHandle(c.id);
-    if (handle?.startsWith("/@")) {
-      saveBlocked((list) => list.filter((x) => x.key !== handle || x.id === c.id)
-        .map((x) => (x.id === c.id ? { ...x, key: handle } : x)));
-    }
-    if (!handle || handle === channel.key) return true; // no handle found: trust the name
-  }
-  return false;
-}
-function blockChannel(channel) {
-  if (!channel) return toast("Couldn't find this video's channel.");
-  saveBlocked((list) => [...list.filter((c) => c.key !== channel.key), channel]);
-  toast(`Won't recommend ${channel.name}`, () => {
-    saveBlocked((list) => list.filter((c) => c.key !== channel.key));
-  });
+  const id = reply.channelId;
+  const same = (c) => (id && c.id === id) || c.key === channel?.key;
+  if (channel) saveList((list) => [...list.filter((c) => !same(c)), { ...channel, ...(id && { id }), at: Date.now() }]);
+  toast(`YouTube won't recommend ${name}`, reply.undo && (async () => {
+    const undone = await askYouTube({ undo: reply.undo });
+    if (undone.ok && channel) saveList((list) => list.filter((c) => !same(c)));
+    toast(undone.ok ? "Undone" : "YouTube didn't accept the undo.");
+  }));
 }
 function toast(text, undo) {
   document.getElementById("ytx-toast")?.remove();
@@ -116,13 +88,13 @@ function toast(text, undo) {
   if (undo) {
     const b = document.createElement("button");
     b.textContent = "Undo";
-    b.onclick = () => { undo(); el.remove(); };
+    b.onclick = undo;
     el.append(b);
   }
   document.body.append(el);
   setTimeout(() => el.remove(), 6000);
 }
-function makeButton(className, text, getChannel) {
+function makeButton(className, text, getVideoId) {
   const b = document.createElement("button");
   b.className = className;
   b.textContent = text;
@@ -131,18 +103,15 @@ function makeButton(className, text, getChannel) {
   b.addEventListener("click", async (e) => {
     e.preventDefault();
     e.stopPropagation();
-    blockChannel(await getChannel());
+    b.disabled = true;
+    await dontRecommend(getVideoId());
+    b.disabled = false;
   });
   return b;
 }
 
-async function currentChannel() {
-  const found = await lookUpChannel(new URLSearchParams(location.search).get("v"));
-  if (found) return found;
-  // Lookup fails for videos that don't allow embedding, so read the page instead.
-  const link = document.querySelector("ytd-watch-metadata ytd-channel-name a[href]");
-  return link ? { key: channelKey(link.href), name: link.textContent.trim() } : null;
-}
+const currentVideo = () => new URLSearchParams(location.search).get("v");
+const shortIn = (card) => (/\/shorts\/([\w-]{11})/.exec(card.querySelector('a[href*="/shorts/"]')?.href) || [])[1];
 
 // --- Keeping the page up to date ---
 function scan() {
@@ -153,30 +122,19 @@ function scan() {
   const owner = document.querySelector("ytd-watch-metadata #owner");
   const ownerButton = document.querySelector(".ytx-block-watch");
   if (!on) document.querySelectorAll(".ytx-block-watch, .ytx-block-short").forEach((b) => b.remove());
-  else if (owner && !ownerButton) owner.append(makeButton("ytx-block-watch", "Don't recommend", currentChannel));
+  else if (owner && !ownerButton) owner.append(makeButton("ytx-block-watch", "Don't recommend", currentVideo));
 
-  // Only recommendations are hidden. Search, subscriptions and channel pages are left alone.
-  const recommending = on && (location.pathname === "/" || location.pathname === "/watch");
-  for (const card of document.querySelectorAll(CARDS)) {
-    if (on && card.matches("ytm-shorts-lockup-view-model") && !card.querySelector(".ytx-block-short")) {
-      card.append(makeButton("ytx-block-short", "🚫", () => lookUpChannel(videoIn(card))));
+  if (!on) return;
+  for (const card of document.querySelectorAll("ytm-shorts-lockup-view-model")) {
+    if (!card.querySelector(".ytx-block-short")) {
+      card.append(makeButton("ytx-block-short", "🚫", () => shortIn(card)));
     }
-    if (card.parentElement.closest(CARDS)) continue;
-    checkCard(card, recommending && blocked.length > 0);
   }
-}
-async function checkCard(card, active) {
-  const id = active && videoIn(card);
-  if (!id) return card.removeAttribute("data-ytx-hidden");
-  const link = card.querySelector('a[href^="/@"], a[href^="/channel/"]');
-  const hide = (link && blocked.some((c) => c.key === channelKey(link.href))) || await isBlocked(await lookUpChannel(id));
-  if (videoIn(card) !== id) return; // YouTube reused this tile for another video
-  card.toggleAttribute("data-ytx-hidden", hide);
 }
 function queueScan() {
   scanTimer ??= setTimeout(scan, 300);
 }
 
 loadSettings();
-new MutationObserver(queueScan).observe(document, { childList: true, subtree: true, attributes: true, attributeFilter: ["href"] });
+new MutationObserver(queueScan).observe(document, { childList: true, subtree: true });
 document.addEventListener("yt-navigate-finish", queueScan);
