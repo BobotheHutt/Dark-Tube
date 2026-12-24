@@ -1,4 +1,4 @@
-# My Custom Dark Mode
+# Dark Tube
 
 A personal browser extension for Brave (and other Chromium browsers).
 
