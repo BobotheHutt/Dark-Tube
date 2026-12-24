@@ -20,7 +20,7 @@ function render() {
     const row = document.createElement("div");
     row.className = "row";
     const link = document.createElement("a");
-    link.href = "https://www.youtube.com" + channel.key;
+    link.href = "https://www.youtube.com" + (channel.key.startsWith("/channel/") && channel.id ? "/channel/" + channel.id : channel.key);
     link.target = "_blank";
     link.textContent = channel.name;
     const allow = document.createElement("button");
@@ -34,6 +34,10 @@ function render() {
   }));
 }
 
+document.getElementById("import").onclick = () => {
+  // import.js adds the import button on this page.
+  window.open("https://myactivity.google.com/page?page=youtube_user_feedback");
+};
 search.addEventListener("input", render);
 chrome.storage.onChanged.addListener((c) => { if (c.blockedChannels) load(); });
 load();

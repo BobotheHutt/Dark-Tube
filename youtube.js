@@ -61,10 +61,38 @@ function videoIn(card) {
 }
 
 // --- Blocking ---
+let saving = Promise.resolve();
 function saveBlocked(change) {
-  chrome.storage.local.get(["blockedChannels"], (r) => {
-    chrome.storage.local.set({ blockedChannels: change(r.blockedChannels || []) });
+  saving = saving.then(async () => {
+    const r = await chrome.storage.local.get(["blockedChannels"]);
+    await chrome.storage.local.set({ blockedChannels: change(r.blockedChannels || []) });
   });
+}
+
+// Imported channels come with an ID (/channel/UC...), but YouTube shows videos under a
+// handle (/@name). When the names match, look up the ID's handle once to be sure.
+const handleCache = new Map();
+function lookUpHandle(id) {
+  if (!handleCache.has(id)) {
+    handleCache.set(id, fetch("/channel/" + id).then((r) => r.text()).then((html) => {
+      const m = /"vanityChannelUrl":("[^"]+")/.exec(html);
+      return m && channelKey(JSON.parse(m[1]));
+    }).catch(() => null));
+  }
+  return handleCache.get(id);
+}
+async function isBlocked(channel) {
+  if (!channel) return false;
+  if (blocked.some((c) => c.key === channel.key)) return true;
+  for (const c of blocked.filter((c) => c.id && c.key.startsWith("/channel/") && c.name === channel.name)) {
+    const handle = await lookUpHandle(c.id);
+    if (handle?.startsWith("/@")) {
+      saveBlocked((list) => list.filter((x) => x.key !== handle || x.id === c.id)
+        .map((x) => (x.id === c.id ? { ...x, key: handle } : x)));
+    }
+    if (!handle || handle === channel.key) return true; // no handle found: trust the name
+  }
+  return false;
 }
 function blockChannel(channel) {
   if (!channel) return toast("Couldn't find this video's channel.");
@@ -134,10 +162,9 @@ async function checkCard(card, active) {
   const id = active && videoIn(card);
   if (!id) return card.removeAttribute("data-ytx-hidden");
   const link = card.querySelector('a[href^="/@"], a[href^="/channel/"]');
-  let key = link && channelKey(link.href);
-  if (!key || !blocked.some((c) => c.key === key)) key = (await lookUpChannel(id))?.key;
+  const hide = (link && blocked.some((c) => c.key === channelKey(link.href))) || await isBlocked(await lookUpChannel(id));
   if (videoIn(card) !== id) return; // YouTube reused this tile for another video
-  card.toggleAttribute("data-ytx-hidden", blocked.some((c) => c.key === key));
+  card.toggleAttribute("data-ytx-hidden", hide);
 }
 function queueScan() {
   scanTimer ??= setTimeout(scan, 300);
