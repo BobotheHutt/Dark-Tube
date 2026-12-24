@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Dark Tube",
-  "version": "1.4.1",
+  "version": "1.4.2",
   "description": "Easily toggle dark mode per website, plus YouTube tweaks.",
   "permissions": [
     "activeTab",

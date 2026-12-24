@@ -73,7 +73,11 @@
     if (!levels.length) return false;
     // Best level that isn't above the chosen one, or the lowest there is.
     const best = levels.find((q) => QUALITIES.indexOf(q) >= QUALITIES.indexOf(wanted)) || levels[levels.length - 1];
-    player.setPlaybackQualityRange(best, best);
+    // "1080p Premium" shares its level with plain 1080p and is only told apart by its format.
+    const premium = player.getAvailableQualityData?.()
+      .find((q) => q.quality === best && q.isPlayable && /premium/i.test(q.qualityLabel));
+    if (premium?.formatId) player.setPlaybackQualityRange(best, best, premium.formatId);
+    else player.setPlaybackQualityRange(best, best);
     return true;
   }
 
