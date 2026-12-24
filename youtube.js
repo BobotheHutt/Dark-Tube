@@ -125,6 +125,11 @@ function scan() {
   else if (owner && !ownerButton) owner.append(makeButton("ytx-block-watch", "Don't recommend", currentVideo));
 
   if (!on) return;
+  // Match the channel name's color, so the text is readable in any theme.
+  const name = document.querySelector("ytd-watch-metadata ytd-channel-name a[href]");
+  const button = document.querySelector(".ytx-block-watch");
+  if (name && button) button.style.color = getComputedStyle(name).color;
+
   for (const card of document.querySelectorAll("ytm-shorts-lockup-view-model")) {
     if (!card.querySelector(".ytx-block-short")) {
       card.append(makeButton("ytx-block-short", "🚫", () => shortIn(card)));
@@ -138,3 +143,4 @@ function queueScan() {
 loadSettings();
 new MutationObserver(queueScan).observe(document, { childList: true, subtree: true });
 document.addEventListener("yt-navigate-finish", queueScan);
+new MutationObserver(queueScan).observe(document.documentElement, { attributes: true, attributeFilter: ["dark"] });

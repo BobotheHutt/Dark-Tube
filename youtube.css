@@ -1,8 +1,9 @@
 .ytx-block-watch {
   flex: none; margin-left: 8px; padding: 0 16px; height: 36px; border: 0; border-radius: 18px;
   font: 500 14px Roboto, Arial, sans-serif; cursor: pointer;
-  background: rgba(128, 128, 128, 0.2); color: var(--yt-spec-text-primary, #0f0f0f);
+  background: rgba(128, 128, 128, 0.2); color: inherit;
 }
+.ytx-block-watch:disabled { opacity: 0.5; cursor: default; }
 .ytx-block-watch:hover { background: rgba(128, 128, 128, 0.35); }
 
 ytm-shorts-lockup-view-model { position: relative; }
