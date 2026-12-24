@@ -14,6 +14,7 @@ function loadSettings() {
 }
 chrome.storage.onChanged.addListener((c) => {
   if (c.youtubeSettings) loadSettings();
+  if (c.blockedChannels) labelButton();
 });
 
 document.addEventListener("ytx-account", () => {
@@ -39,7 +40,7 @@ function askYouTube(request) {
   });
 }
 
-async function channelOf(videoId) {
+async function channelOf(videoId, readPage = true) {
   try {
     const video = encodeURIComponent("https://www.youtube.com/watch?v=" + videoId);
     const data = await (await fetch(`/oembed?format=json&url=${video}`)).json();
@@ -47,7 +48,7 @@ async function channelOf(videoId) {
   } catch {
     // Lookup fails for videos that don't allow embedding, so read the page instead.
     const link = document.querySelector("ytd-watch-metadata ytd-channel-name a[href]");
-    if (!link || new URLSearchParams(location.search).get("v") !== videoId) return null;
+    if (!readPage || !link || new URLSearchParams(location.search).get("v") !== videoId) return null;
     return { key: decodeURIComponent(new URL(link.href).pathname).toLowerCase(), name: link.textContent.trim() };
   }
 }
@@ -113,6 +114,31 @@ function makeButton(className, text, getVideoId) {
 const currentVideo = () => new URLSearchParams(location.search).get("v");
 const shortIn = (card) => (/\/shorts\/([\w-]{11})/.exec(card.querySelector('a[href*="/shorts/"]')?.href) || [])[1];
 
+// Show "Not recommended" when this video's channel is already on the list.
+let current = {};
+async function labelButton() {
+  const button = document.querySelector(".ytx-block-watch");
+  const videoId = currentVideo();
+  if (!button || !videoId) return;
+  if (current.videoId !== videoId) {
+    current = { videoId, channel: channelOf(videoId, false) };
+    setLabel(button, false);
+  }
+  const video = current;
+  video.id ??= (await askYouTube({ identify: videoId })).channelId;
+  const channel = await video.channel;
+  const { blockedChannels = [] } = await chrome.storage.local.get(["blockedChannels"]);
+  if (current !== video) return; // moved on to another video
+  setLabel(button, blockedChannels.some((c) => (video.id && c.id === video.id) || c.key === channel?.key));
+}
+function setLabel(button, done) {
+  const text = done ? "Not recommended" : "Don't recommend";
+  if (button.textContent === text) return;
+  button.textContent = text;
+  button.title = done ? "You told YouTube not to recommend this channel. Click to send it again." : "Don't recommend channel";
+  button.setAttribute("aria-label", done ? "Not recommended" : "Don't recommend channel");
+}
+
 // --- Keeping the page up to date ---
 function scan() {
   scanTimer = null;
@@ -129,6 +155,7 @@ function scan() {
   const name = document.querySelector("ytd-watch-metadata ytd-channel-name a[href]");
   const button = document.querySelector(".ytx-block-watch");
   if (name && button) button.style.color = getComputedStyle(name).color;
+  labelButton();
 
   for (const card of document.querySelectorAll("ytm-shorts-lockup-view-model")) {
     if (!card.querySelector(".ytx-block-short")) {

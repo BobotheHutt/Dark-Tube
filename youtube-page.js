@@ -193,10 +193,12 @@
     return data.feedbackResponses?.[0]?.isProcessed === true;
   }
   document.addEventListener("ytx-request", async (e) => {
-    const { n, videoId, undo } = JSON.parse(e.detail);
+    const { n, videoId, undo, identify } = JSON.parse(e.detail);
     const reply = { n, ok: false };
     try {
-      if (undo) {
+      if (identify) {
+        Object.assign(reply, { ok: true, channelId: channelIdOf(identify) });
+      } else if (undo) {
         reply.ok = await sendFeedback(undo);
       } else {
         reply.channelId = channelIdOf(videoId);
