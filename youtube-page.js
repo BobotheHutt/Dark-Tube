@@ -77,6 +77,17 @@
     return true;
   }
 
+  // Tell youtube.js which account YouTube is using, so the import opens the same one.
+  function shareAccount() {
+    const get = (name) => window.ytcfg?.get?.(name);
+    if (!get("LOGGED_IN")) return;
+    document.documentElement.dataset.ytxAccount = JSON.stringify({
+      index: String(get("SESSION_INDEX") ?? "0"), brand: String(get("DELEGATED_SESSION_ID") || "")
+    });
+    document.dispatchEvent(new Event("ytx-account"));
+  }
+  document.addEventListener("DOMContentLoaded", shareAccount);
+
   function onPage() { redirectShortsPage(); setUpVideo(); }
   document.addEventListener("ytx-settings", redirectShortsPage);
   document.addEventListener("yt-navigate-finish", onPage);

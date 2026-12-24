@@ -19,6 +19,13 @@ chrome.storage.onChanged.addListener((c) => {
   if (c.youtubeSettings || c.blockedChannels) loadSettings();
 });
 
+document.addEventListener("ytx-account", () => {
+  try {
+    const { index, brand } = JSON.parse(document.documentElement.dataset.ytxAccount);
+    if (/^\d+$/.test(index) && /^\d*$/.test(brand)) chrome.storage.local.set({ youtubeAccount: { index, brand } });
+  } catch { /* the import falls back to Google's default account */ }
+});
+
 // --- Finding out which channel a video belongs to ---
 const channelKey = (url) => {
   const path = new URL(url, location.origin).pathname.replace(/\/$/, "");

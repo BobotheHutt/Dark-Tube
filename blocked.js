@@ -36,7 +36,13 @@ function render() {
 
 document.getElementById("import").onclick = () => {
   // import.js adds the import button on this page.
-  window.open("https://myactivity.google.com/page?page=youtube_user_feedback");
+  // Reopen the account last imported from, or else the one YouTube is using.
+  chrome.storage.local.get(["importUrl", "youtubeAccount"], ({ importUrl, youtubeAccount: account }) => {
+    const url = new URL("https://myactivity.google.com/page?page=youtube_user_feedback");
+    if (account) url.searchParams.set("authuser", account.index);
+    if (account?.brand) url.searchParams.set("pageId", account.brand);
+    window.open(importUrl || url.href);
+  });
 };
 search.addEventListener("input", render);
 chrome.storage.onChanged.addListener((c) => { if (c.blockedChannels) load(); });

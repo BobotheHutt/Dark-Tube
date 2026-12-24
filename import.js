@@ -39,6 +39,7 @@
 
   async function run() {
     running = true;
+    chrome.storage.local.set({ importUrl: location.href }); // open this same account next time
     button.textContent = "Stop and save";
     // Keep scrolling until nothing new has loaded for about 6 seconds.
     let quiet = 0, before = "";
@@ -68,12 +69,23 @@
   const status = document.createElement("div");
   status.id = "dark-tube-status";
   status.textContent = "Copy your dismissed channels into Dark Tube.";
+  // Show whose list this is, so the wrong account is obvious before importing.
+  const account = document.createElement("div");
+  account.id = "dark-tube-account";
+  account.style.cssText = "margin-top:8px;font-weight:500;overflow-wrap:anywhere";
+  function showAccount() {
+    const label = document.querySelector('a[aria-label^="Google Account:"], button[aria-label^="Google Account:"]')?.getAttribute("aria-label");
+    const text = label ? "Account: " + clean(label.slice("Google Account:".length)) : "Check that the right account is selected at the top.";
+    if (account.textContent !== text) account.textContent = text;
+  }
+  setInterval(showAccount, 1000);
+  showAccount();
   const button = document.createElement("button");
   button.id = "dark-tube-import";
   button.textContent = "Import to Dark Tube";
   button.style.cssText = "width:100%;margin-top:12px;padding:10px;border:0;border-radius:8px;background:#007aff;color:#fff;font:inherit;cursor:pointer";
   button.onclick = () => { if (running) running = false; else run(); };
-  panel.append(status, button);
+  panel.append(status, account, button);
   const show = () => document.body.append(panel);
   if (document.body) show(); else document.addEventListener("DOMContentLoaded", show);
 })();
