@@ -1,0 +1,69 @@
+.dark-tube-video-button {
+  flex: none;
+  height: 36px;
+  margin-left: 8px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 18px;
+  background: rgba(128, 128, 128, 0.2);
+  color: inherit;
+  font: 500 14px Roboto, Arial, sans-serif;
+  cursor: pointer;
+}
+
+.dark-tube-video-button:hover {
+  background: rgba(128, 128, 128, 0.35);
+}
+
+.dark-tube-video-button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+ytm-shorts-lockup-view-model {
+  position: relative;
+}
+
+.dark-tube-short-button {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  z-index: 10;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: rgba(0, 0, 0, 0.7);
+  color: #fff;
+  font-size: 16px;
+  opacity: 0;
+  cursor: pointer;
+}
+
+ytm-shorts-lockup-view-model:hover .dark-tube-short-button,
+.dark-tube-short-button:focus-visible {
+  opacity: 1;
+}
+
+#dark-tube-toast {
+  position: fixed;
+  bottom: 24px;
+  left: 24px;
+  z-index: 99999;
+  padding: 12px 16px;
+  border-radius: 8px;
+  background: #212121;
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.5);
+  color: #fff;
+  font: 14px Roboto, Arial, sans-serif;
+}
+
+#dark-tube-toast button {
+  margin-left: 16px;
+  border: 0;
+  background: none;
+  color: #3ea6ff;
+  font: 500 14px Roboto, Arial, sans-serif;
+  cursor: pointer;
+}

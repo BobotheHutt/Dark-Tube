@@ -1,0 +1,30 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Not recommended channels</title>
+  <link rel="stylesheet" href="channels.css">
+</head>
+<body>
+  <header>
+    <div class="toolbar">
+      <h1 id="title">Not recommended</h1>
+      <button id="import">Import from YouTube</button>
+    </div>
+    <div class="toolbar">
+      <input id="search" type="search" placeholder="Search channels" aria-label="Search channels" autofocus>
+      <select id="sort" aria-label="Sort">
+        <option value="newest">Newest first</option>
+        <option value="oldest">Oldest first</option>
+        <option value="az">Name A–Z</option>
+        <option value="za">Name Z–A</option>
+      </select>
+    </div>
+  </header>
+  <main id="list"></main>
+  <p id="empty" hidden></p>
+
+  <script src="../shared/channel-list.js"></script>
+  <script src="channels.js"></script>
+</body>
+</html>

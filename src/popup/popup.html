@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Dark Tube</title>
+  <link rel="stylesheet" href="popup.css">
+</head>
+<body>
+  <section>
+    <h1>Dark Mode</h1>
+    <p id="site">Loading…</p>
+    <label class="switch">
+      <input type="checkbox" id="dark-mode" aria-label="Dark mode for this site">
+      <span class="slider"></span>
+    </label>
+  </section>
+
+  <section id="youtube" hidden>
+    <h1>YouTube</h1>
+    <label class="row">
+      Quality
+      <select data-setting="quality">
+        <option value="auto">YouTube decides</option>
+        <option value="highres">Best available</option>
+        <option value="hd2160">4K</option>
+        <option value="hd1440">1440p</option>
+        <option value="hd1080">1080p</option>
+        <option value="hd720">720p</option>
+        <option value="large">480p</option>
+      </select>
+    </label>
+    <label class="row">
+      Theater mode
+      <input type="checkbox" data-setting="theater">
+    </label>
+    <label class="row">
+      Shorts as normal videos
+      <input type="checkbox" data-setting="convertShorts">
+    </label>
+    <label class="row">
+      Don't recommend button
+      <input type="checkbox" data-setting="blockButton">
+    </label>
+    <button id="open-channels">Not recommended</button>
+  </section>
+
+  <script src="../shared/settings.js"></script>
+  <script src="../shared/channel-list.js"></script>
+  <script src="popup.js"></script>
+</body>
+</html>

@@ -19,3 +19,18 @@ Shown in the popup while you're on youtube.com.
 2. Click **Load unpacked** and choose this folder.
 
 After changing files, click the reload arrow on the extension and refresh open tabs.
+
+## Code layout
+There is no build step. Everything in `src/` runs as written.
+
+| Path | What it does |
+| --- | --- |
+| `dark-mode.js` | Dark mode on every site |
+| `popup/` | The toolbar popup |
+| `channels/` | The "Not recommended" window |
+| `import/` | Reads dismissed channels from Google's activity page |
+| `youtube/` | The "Don't recommend" buttons, and the bridge to the page scripts |
+| `youtube/page/` | Scripts that run inside YouTube's own page: player settings and sending feedback |
+| `shared/` | Saved settings and the channel list, used by several parts |
+
+YouTube has no public way to do most of this, so a change on YouTube's side can break a feature. `youtube/page/` and the selectors in `youtube/dont-recommend.js` are the places to look first.

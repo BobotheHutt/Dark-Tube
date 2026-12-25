@@ -1,0 +1,31 @@
+#dark-tube-panel {
+  position: fixed;
+  right: 24px;
+  bottom: 24px;
+  z-index: 99999;
+  width: 260px;
+  padding: 16px;
+  border-radius: 12px;
+  background: #1a1a1e;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font: 14px Roboto, Arial, sans-serif;
+}
+
+#dark-tube-account {
+  margin-top: 8px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+#dark-tube-import {
+  width: 100%;
+  margin-top: 12px;
+  padding: 10px;
+  border: 0;
+  border-radius: 8px;
+  background: #007aff;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
